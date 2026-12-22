@@ -25,9 +25,14 @@ add_custom_command(
     DEPENDS ${RUNTIME_H} ${RUNTIME_C} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
     COMMENT "Embedding the Nirea runtime")
 
+# Helpers that do not depend on the language.
+set(SHARED_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/common.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/platform.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/toolchain.c)
+
 add_executable(nirea
     src/main.c
-    src/common.c
     src/lexer.c
     src/parser.c
     src/types.c
@@ -35,7 +40,7 @@ add_executable(nirea
     src/ownership.c
     src/codegen.c
     src/driver.c
-    src/platform.c
+    ${SHARED_SOURCES}
     ${EMBEDDED_RUNTIME})
 target_include_directories(nirea PRIVATE src)
 if(NOT WIN32)

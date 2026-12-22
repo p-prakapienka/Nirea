@@ -15,6 +15,8 @@ void *xrealloc(void *ptr, size_t size);
 char *xstrdup(const char *s);
 char *xstrndup(const char *s, size_t len);
 
+bool ends_with(const char *s, const char *suffix);
+
 #define NEW(T) ((T *)xcalloc(1, sizeof(T)))
 
 /* Growable arrays: declare with `typedef VEC(T) Name;`. */
@@ -85,6 +87,10 @@ typedef struct Loc {
     int line;
     int col;
 } Loc;
+
+/* The program name in messages without a location: "nirea" unless main sets
+ * another. */
+extern const char *tool_name;
 
 extern int error_count;
 extern int error_suppress; /* > 0 while errors must not be reported */
