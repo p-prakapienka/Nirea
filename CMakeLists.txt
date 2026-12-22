@@ -50,6 +50,9 @@ endif()
 # nireac: C with small changes, a separate experiment. See nireac/README.md.
 add_executable(nireac
     nireac/src/main.c
+    nireac/src/emit.c
+    nireac/src/lex.c
+    nireac/src/structs.c
     nireac/src/translate.c
     ${SHARED_SOURCES})
 target_include_directories(nireac PRIVATE src nireac/src)

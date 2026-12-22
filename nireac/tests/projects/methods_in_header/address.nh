@@ -1,0 +1,7 @@
+struct Address {
+    char[] city;
+
+    char[] getCity() {
+        return city;
+    }
+}

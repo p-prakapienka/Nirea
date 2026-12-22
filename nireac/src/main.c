@@ -7,8 +7,9 @@
 #include "platform.h"
 #include "toolchain.h"
 #include "translate.h"
+#include "unit.h"
 
-#define NIREAC_VERSION "0.1.0"
+#define NIREAC_VERSION "0.2.0"
 
 typedef struct Options {
     bool check;
@@ -100,6 +101,8 @@ static int build(Options *opts, const char *temp_dir, char **exe_out) {
     StrVec args = {0};
     vec_push(args, "-std=gnu11");
     vec_push(args, "-O2");
+    /* Calling a method on the wrong struct is then an error in every compiler. */
+    vec_push(args, "-Werror=incompatible-pointer-types");
     for (int i = 0; i < opts->cc_args.len; i++) vec_push(args, opts->cc_args.data[i]);
     if (opts->check) {
         vec_push(args, "-fsyntax-only");

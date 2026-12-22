@@ -1,20 +1,15 @@
 /* Translates Nireac (.nc and .nh) to C.
  *
  * Nireac is C with a short list of changes. The translator therefore copies
- * the source text as it is, and only looks for the places a rule applies to.
+ * the source text as it is, and only changes the places a rule applies to. It
+ * doesn't work out the types of expressions: the C compiler does that.
  * The rules are listed in nireac/README.md. */
 #ifndef NIREAC_TRANSLATE_H
 #define NIREAC_TRANSLATE_H
 
 #include "common.h"
 
-/* One .nc or .nh file and the C file generated from it. */
-typedef struct Unit {
-    SourceFile *file;
-    bool is_header;       /* .nh */
-    const char *out_name; /* file name of the generated C, e.g. "main_1.c" */
-    const char *c_text;
-} Unit;
+typedef struct Unit Unit; /* unit.h */
 
 typedef struct Translation {
     VEC(Unit *) units;
