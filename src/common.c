@@ -34,6 +34,11 @@ char *xstrndup(const char *s, size_t len) {
     return p;
 }
 
+bool ends_with(const char *s, const char *suffix) {
+    size_t ls = strlen(s), lx = strlen(suffix);
+    return ls >= lx && strcmp(s + ls - lx, suffix) == 0;
+}
+
 /* String builder */
 
 static void sb_reserve(StrBuf *sb, size_t extra) {
@@ -202,6 +207,7 @@ void map_put(Map *m, const void *key, void *value) {
 
 /* Diagnostics */
 
+const char *tool_name = "nirea";
 int error_count;
 int error_suppress;
 
@@ -209,7 +215,7 @@ static void report(const char *kind, Loc loc, const char *fmt, va_list ap) {
     if (loc.file) {
         fprintf(stderr, "%s:%d:%d: %s: ", loc.file->path, loc.line, loc.col, kind);
     } else {
-        fprintf(stderr, "nirea: %s: ", kind);
+        fprintf(stderr, "%s: %s: ", tool_name, kind);
     }
     vfprintf(stderr, fmt, ap);
     fputc('\n', stderr);
@@ -235,7 +241,7 @@ void note_at(Loc loc, const char *fmt, ...) {
 void fatal(const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
-    fprintf(stderr, "nirea: error: ");
+    fprintf(stderr, "%s: error: ", tool_name);
     vfprintf(stderr, fmt, ap);
     fputc('\n', stderr);
     va_end(ap);

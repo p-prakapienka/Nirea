@@ -334,3 +334,52 @@ bool run_process(const char *const *argv, int *status) {
 }
 
 #endif
+
+/* Built on the functions above, for all systems */
+
+char *path_clean(const char *path) {
+    StrVec parts = {0};
+    bool absolute = is_path_separator(path[0]);
+    for (const char *p = path; *p;) {
+        while (is_path_separator(*p)) p++;
+        const char *start = p;
+        while (*p && !is_path_separator(*p)) p++;
+        if (p == start) break;
+        char *tok = xstrndup(start, (size_t)(p - start));
+        if (strcmp(tok, ".") == 0) continue;
+        if (strcmp(tok, "..") == 0 && parts.len > 0 && strcmp(parts.data[parts.len - 1], "..") != 0) {
+            parts.len--;
+            continue;
+        }
+        vec_push(parts, tok);
+    }
+    StrBuf sb = {0};
+    if (absolute) sb_putc(&sb, '/');
+    for (int i = 0; i < parts.len; i++) {
+        if (i) sb_putc(&sb, '/');
+        sb_append(&sb, parts.data[i]);
+    }
+    if (sb.len == 0) sb_append(&sb, ".");
+    return (char *)sb_cstr(&sb);
+}
+
+void find_files(const char *dir, const char *suffix, StrVec *out) {
+    StrVec names = {0};
+    if (!list_dir(dir, &names)) return;
+    /* sort for deterministic output */
+    for (int i = 1; i < names.len; i++) {
+        for (int j = i; j > 0 && strcmp(names.data[j - 1], names.data[j]) > 0; j--) {
+            const char *tmp = names.data[j];
+            names.data[j] = names.data[j - 1];
+            names.data[j - 1] = tmp;
+        }
+    }
+    for (int i = 0; i < names.len; i++) {
+        char *path = path_join(dir, names.data[i]);
+        if (dir_exists(path)) {
+            find_files(path, suffix, out);
+        } else if (ends_with(names.data[i], suffix) && file_exists(path)) {
+            vec_push(*out, path);
+        }
+    }
+}

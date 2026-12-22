@@ -2,9 +2,7 @@
  * and invokes the C compiler (spec 13). */
 #include "driver.h"
 
-#include <errno.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "ast.h"
@@ -12,6 +10,7 @@
 #include "lexer.h"
 #include "parser.h"
 #include "sema.h"
+#include "toolchain.h"
 
 extern const unsigned char nirea_rt_h_data[];
 extern const size_t nirea_rt_h_size;
@@ -25,39 +24,6 @@ typedef struct Loader {
     Map by_real_path;         /* interned real path -> SourceFile */
 } Loader;
 
-static bool ends_with(const char *s, const char *suffix) {
-    size_t ls = strlen(s), lx = strlen(suffix);
-    return ls >= lx && strcmp(s + ls - lx, suffix) == 0;
-}
-
-/* Removes "./" segments and collapses "dir/../" for nicer display paths,
- * which always use '/'. */
-static char *clean_path(const char *path) {
-    StrVec parts = {0};
-    bool absolute = is_path_separator(path[0]);
-    for (const char *p = path; *p;) {
-        while (is_path_separator(*p)) p++;
-        const char *start = p;
-        while (*p && !is_path_separator(*p)) p++;
-        if (p == start) break;
-        char *tok = xstrndup(start, (size_t)(p - start));
-        if (strcmp(tok, ".") == 0) continue;
-        if (strcmp(tok, "..") == 0 && parts.len > 0 && strcmp(parts.data[parts.len - 1], "..") != 0) {
-            parts.len--;
-            continue;
-        }
-        vec_push(parts, tok);
-    }
-    StrBuf sb = {0};
-    if (absolute) sb_putc(&sb, '/');
-    for (int i = 0; i < parts.len; i++) {
-        if (i) sb_putc(&sb, '/');
-        sb_append(&sb, parts.data[i]);
-    }
-    if (sb.len == 0) sb_append(&sb, ".");
-    return (char *)sb_cstr(&sb);
-}
-
 static SourceFile *load_file(Loader *ld, const char *display_path) {
     char *real = path_realpath(display_path);
     if (!real) return NULL;
@@ -66,7 +32,7 @@ static SourceFile *load_file(Loader *ld, const char *display_path) {
     if (existing) return existing;
 
     SourceFile *f = NEW(SourceFile);
-    f->path = clean_path(display_path);
+    f->path = path_clean(display_path);
     f->real_path = key;
     f->dir = path_dirname(display_path);
     f->text = read_file(display_path, &f->len);
@@ -77,27 +43,6 @@ static SourceFile *load_file(Loader *ld, const char *display_path) {
     TokenVec tokens = lex_file(f);
     parse_file(f, tokens);
     return f;
-}
-
-static void collect_sources(Loader *ld, const char *dir, StrVec *out) {
-    StrVec names = {0};
-    if (!list_dir(dir, &names)) return;
-    /* sort for deterministic output */
-    for (int i = 1; i < names.len; i++) {
-        for (int j = i; j > 0 && strcmp(names.data[j - 1], names.data[j]) > 0; j--) {
-            const char *tmp = names.data[j];
-            names.data[j] = names.data[j - 1];
-            names.data[j - 1] = tmp;
-        }
-    }
-    for (int i = 0; i < names.len; i++) {
-        char *path = path_join(dir, names.data[i]);
-        if (dir_exists(path)) {
-            collect_sources(ld, path, out);
-        } else if (ends_with(names.data[i], ".ni") && file_exists(path)) {
-            vec_push(*out, path);
-        }
-    }
 }
 
 static void resolve_imports(Loader *ld, SourceFile *f) {
@@ -128,7 +73,7 @@ static void resolve_imports(Loader *ld, SourceFile *f) {
             if (a && b && strcmp(a, b) != 0) {
                 error_at(imp->loc,
                          "import '%s' is ambiguous: it matches both %s (next to this file) and %s (from the source root)",
-                         p, clean_path(local), clean_path(from_root));
+                         p, path_clean(local), path_clean(from_root));
                 continue;
             }
             chosen = local;
@@ -194,7 +139,7 @@ int nirea_build(BuildOptions *opts, char **exe_out, char **temp_dir_out) {
         }
         ld.root = root;
         StrVec files = {0};
-        collect_sources(&ld, root, &files);
+        find_files(root, ".ni", &files);
         if (files.len == 0) {
             fprintf(stderr, "nirea: error: no .ni files found in %s\n", root);
             return 1;
@@ -253,50 +198,20 @@ int nirea_build(BuildOptions *opts, char **exe_out, char **temp_dir_out) {
         return 1;
     }
 
-    /* the C compiler: --cc, then $CC, then the usual ones for the platform */
-    const char *chosen = opts->cc;
-    if (!chosen) chosen = getenv("CC");
-    const char *const given[] = {chosen, NULL};
-    const char *const *compilers = chosen && *chosen ? given : default_c_compilers();
-    StrVec argv = {0};
-    vec_push(argv, compilers[0]);
-    vec_push(argv, "-std=c11");
-    vec_push(argv, "-O2");
-    vec_push(argv, "-o");
-    vec_push(argv, exe);
-    vec_push(argv, program_c);
-    vec_push(argv, path_join(c_dir, "nirea_rt.c"));
-    for (int i = 0; i < opts->cc_args.len; i++) vec_push(argv, opts->cc_args.data[i]);
-    const char *extra = getenv("NIREA_CFLAGS");
-    if (extra) {
-        for (char *tok = strtok(xstrdup(extra), " \t"); tok; tok = strtok(NULL, " \t")) vec_push(argv, tok);
-    }
-    if (math_library_flag()) vec_push(argv, math_library_flag());
-    vec_push(argv, NULL);
-    for (int i = 0; compilers[i]; i++) {
-        argv.data[0] = compilers[i];
-        int status;
-        bool started = run_process(argv.data, &status);
-        if (!started && errno == ENOENT && compilers[i + 1]) continue; /* not installed: try the next */
-        if (!started && errno == ENOENT && compilers != given) {
-            StrBuf tried = {0};
-            for (int k = 0; compilers[k]; k++) sb_printf(&tried, "%s%s", k ? ", " : "", compilers[k]);
-            fprintf(stderr,
-                    "nirea: error: no C compiler found (tried %s); install GCC or Clang, or name one with --cc or "
-                    "the CC environment variable\n",
-                    sb_cstr(&tried));
-            return 1;
-        }
-        if (!started) {
-            fprintf(stderr, "nirea: error: can't run the C compiler '%s': %s\n", compilers[i], strerror(errno));
-            return 1;
-        }
-        if (status != 0) {
-            fprintf(stderr, "nirea: error: the C compiler (%s) failed with status %d\n", compilers[i], status);
-            return 1;
-        }
-        break;
-    }
+    StrVec args = {0};
+    vec_push(args, "-std=c11");
+    vec_push(args, "-O2");
+    vec_push(args, "-o");
+    vec_push(args, exe);
+    vec_push(args, program_c);
+    vec_push(args, path_join(c_dir, "nirea_rt.c"));
+    for (int i = 0; i < opts->cc_args.len; i++) vec_push(args, opts->cc_args.data[i]);
+    push_env_cflags(&args);
+    if (math_library_flag()) vec_push(args, math_library_flag());
+    const char *cc;
+    int status = run_c_compiler(opts->cc, &args, &cc);
+    if (status > 0) fprintf(stderr, "nirea: error: the C compiler (%s) failed with status %d\n", cc, status);
+    if (status != 0) return 1;
     *exe_out = exe;
     return 0;
 }

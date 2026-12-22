@@ -16,11 +16,20 @@ bool dir_exists(const char *path);
 char *path_join(const char *a, const char *b); /* b itself if it is absolute */
 char *path_dirname(const char *path);
 char *path_realpath(const char *path); /* NULL if missing */
+
+/* Removes "./" segments and collapses "dir/../" for nicer display paths,
+ * which always use '/'. */
+char *path_clean(const char *path);
+
 bool make_dirs(const char *path);
 
 /* The names in a directory, except those starting with '.'. Returns false if
  * the directory can't be read. */
 bool list_dir(const char *dir, StrVec *names);
+
+/* Appends the paths of all files under dir, at any depth, whose names end
+ * with suffix, in a stable order. */
+void find_files(const char *dir, const char *suffix, StrVec *out);
 
 /* Removes a directory and everything in it. */
 void remove_dir_tree(const char *dir);

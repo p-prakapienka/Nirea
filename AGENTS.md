@@ -6,6 +6,11 @@ Guidance for AI coding agents and contributors working in this repository.
 
 Nirea is a statically typed, memory-safe, native programming language. Its syntax is inspired by Java and its programming model by C: free functions, structs with methods, interfaces, namespaces, exclusive ownership, and no classes, inheritance or garbage collector. The compiler, `nirea`, translates Nirea to C and builds native executables with GCC or Clang.
 
+The repository has two streams:
+
+- **Nirea** (`.ni`): the full language, designed top-down from the spec. Everything in this file is about Nirea unless it says otherwise.
+- **Nireac** (`.nc`, `.nh`): C with a few features added or removed, built bottom-up. It lives in `nireac/`. See [Nireac](#nireac).
+
 ## Current state
 
 The project is in **Phase 2: Initial compiler** (spec §19). The compiler implements the language as specified in version 0.14 of the spec.
@@ -28,7 +33,8 @@ runtime/
 └── nirea_rt.c             runtime: printing, strings, runtime errors
 src/                       the compiler, in C11
 ├── main.c                 command-line interface
-├── driver.c               file loading, imports (§12), invoking the C compiler
+├── driver.c               file loading, imports (§12), running the compiler passes
+├── toolchain.c            running the C compiler
 ├── platform.c             paths, directories and processes on POSIX and Windows
 ├── lexer.c                tokens
 ├── parser.c               syntax tree (Appendix A, docs/spec/grammar.md)
@@ -37,6 +43,10 @@ src/                       the compiler, in C11
 ├── ownership.c            ownership transfers, references and global objects (§5.6, §7, §9)
 ├── codegen.c              C generation
 └── common.c               memory, strings, maps, diagnostics
+nireac/                    the second stream: C with small changes
+├── README.md              its rules: the source of truth for Nireac
+├── src/                   the nireac tool; uses common.c, platform.c and toolchain.c from src/
+└── tests/                 run/, errors/ and projects/, as in tests/
 tests/
 ├── run/                   programs with expected output
 ├── errors/                programs that must fail to compile
@@ -111,6 +121,15 @@ These rules apply to examples now and to Nirea sources later:
 - Owned objects that hold heap memory (strings, and structs and arrays containing them) are destroyed automatically by the generated code (§7.6). See the comment at the top of `src/codegen.c`. After changing code generation, run the suite with `NIREA_CFLAGS="-fsanitize=address,undefined" ctest --test-dir build -j8` to catch leaks, double frees and undefined behaviour.
 - Keep the compiler free of warnings under `-Wall -Wextra`, and keep generated C free of warnings under `-Wall`.
 - The compiler runs on POSIX systems and Windows. Code that depends on the operating system (paths, directories, processes) belongs in `src/platform.c`; the rest of the compiler stays portable C11.
+
+## Nireac
+
+- `nireac/README.md` is the source of truth for Nireac. The Nirea spec doesn't apply to it.
+- Start from C: everything C allows stays allowed, with the same meaning, unless a rule in `nireac/README.md` changes it.
+- Add one rule at a time, and only one the user has chosen. A change adds the rule to the table in `nireac/README.md`, the code and the tests together.
+- Keep the translator as simple as the rules allow. It copies the source text and changes only the tokens a rule applies to. Types are left to the C compiler; don't add a type checker before a rule needs one.
+- `nireac` checks its own rules before it runs the C compiler. Ordinary C errors are left to the C compiler, and must name the line in the `.nc` or `.nh` file.
+- Tests use the same comments as `tests/`. A project test is a directory of `.nc` files with an `expected.txt` or `expect-error` file.
 
 ## Commits
 

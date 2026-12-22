@@ -1,0 +1,17 @@
+#include "address.nh" /* a comment
+                         over two lines */
+
+struct Person {
+    char[] name;
+    Address address;
+
+    char[] getName() {
+        return name;
+    }
+
+    char[] getCity() {
+        return address.getCity();
+    }
+}
+
+void greet(Person *person);

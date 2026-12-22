@@ -1,0 +1,4 @@
+// Same file name as shapes/util.nh, but another file.
+static inline const char *text_name(void) {
+    return "text";
+}
