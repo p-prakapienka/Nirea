@@ -334,6 +334,7 @@ static int test_error(char *nirea, char *file, char *work) {
     for (int i = 0; i < diags.count; i++) {
         char *d = diags.items[i];
         char *tag = strstr(d, ": error: ");
+        if (!tag) tag = strstr(d, ": fatal error: "); /* from the C compiler, for nireac */
         if (!tag) continue;
         /* path:line:col: error: message */
         char *colon2 = tag;

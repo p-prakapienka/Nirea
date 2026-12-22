@@ -56,6 +56,10 @@ On Windows, see [Windows](docs/guide/12-windows.md).
 - [Language specification](docs/spec/README.md) (v0.14, preliminary): the exact rules, one chapter per page.
 - [AGENTS.md](AGENTS.md): guidance for AI coding agents and contributors.
 
+## Nireac: the second stream
+
+[Nireac](nireac/README.md) is an experiment that comes from the other side: it starts from plain C and adds or removes one feature at a time. It has its own small tool, `nireac`, and uses `.nc` and `.nh` files. It doesn't change the Nirea language.
+
 ## Status
 
 Nirea is at an early stage. The first compiler, `nirea`, implements version 0.14 of the specification. It translates Nirea to C and builds native executables with GCC or Clang.

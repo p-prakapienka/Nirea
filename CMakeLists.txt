@@ -25,7 +25,7 @@ add_custom_command(
     DEPENDS ${RUNTIME_H} ${RUNTIME_C} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
     COMMENT "Embedding the Nirea runtime")
 
-# Helpers that do not depend on the language.
+# Helpers used by both nirea and nireac.
 set(SHARED_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/common.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/platform.c
@@ -47,9 +47,20 @@ if(NOT WIN32)
     target_compile_definitions(nirea PRIVATE _POSIX_C_SOURCE=200809L _DEFAULT_SOURCE)
 endif()
 
-install(TARGETS nirea RUNTIME DESTINATION bin)
+# nireac: C with small changes, a separate experiment. See nireac/README.md.
+add_executable(nireac
+    nireac/src/main.c
+    nireac/src/translate.c
+    ${SHARED_SOURCES})
+target_include_directories(nireac PRIVATE src nireac/src)
+if(NOT WIN32)
+    target_compile_definitions(nireac PRIVATE _POSIX_C_SOURCE=200809L _DEFAULT_SOURCE)
+endif()
+
+install(TARGETS nirea nireac RUNTIME DESTINATION bin)
 
 include(CTest)
 if(BUILD_TESTING)
     add_subdirectory(tests)
+    add_subdirectory(nireac/tests nireac-tests) # build/nireac is the executable
 endif()

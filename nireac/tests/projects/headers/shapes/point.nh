@@ -1,0 +1,7 @@
+// No include guard: main.nc gets this file twice, also through util.nh.
+typedef struct Point {
+    int x;
+    int y;
+} Point;
+
+int point_length_squared(Point p);
