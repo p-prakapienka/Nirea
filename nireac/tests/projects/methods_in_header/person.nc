@@ -2,5 +2,5 @@
 #include "person.nh"
 
 void greet(Person *person) {
-    printf("Hello, %s from %s!\n", person->getName(), person->getCity());
+    printf("Hello, %s from %s!\n", person->getName().data, person->getCity().data);
 }

@@ -48,12 +48,25 @@ if(NOT WIN32)
 endif()
 
 # nireac: C with small changes, a separate experiment. See nireac/README.md.
+set(NIREAC_RUNTIME ${CMAKE_CURRENT_SOURCE_DIR}/nireac/runtime/nireac_rt)
+set(EMBEDDED_NIREAC_RUNTIME ${CMAKE_CURRENT_BINARY_DIR}/embedded_nireac_runtime.c)
+add_custom_command(
+    OUTPUT ${EMBEDDED_NIREAC_RUNTIME}
+    COMMAND ${CMAKE_COMMAND} -DOUTPUT=${EMBEDDED_NIREAC_RUNTIME}
+            "-DINPUTS=nireac_rt_h=${NIREAC_RUNTIME}.h\;nireac_rt_c=${NIREAC_RUNTIME}.c"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
+    DEPENDS ${NIREAC_RUNTIME}.h ${NIREAC_RUNTIME}.c ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
+    COMMENT "Embedding the Nireac runtime")
+
 add_executable(nireac
     nireac/src/main.c
     nireac/src/emit.c
     nireac/src/lex.c
+    nireac/src/resolve.c
     nireac/src/structs.c
     nireac/src/translate.c
+    nireac/src/types.c
+    ${EMBEDDED_NIREAC_RUNTIME}
     ${SHARED_SOURCES})
 target_include_directories(nireac PRIVATE src nireac/src)
 if(NOT WIN32)

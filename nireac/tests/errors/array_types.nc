@@ -1,6 +1,8 @@
 int main(void) {
     int data[2] = {1, 2};
-    int[] a = data, b = data; // error: one variable at a time
-    int[] c = {1, 2}; // error: write the C form 'c[] = {...}'
-    return 0;
+    int[] a = data; // error: incompatible
+    double[] b = {1.5};
+    a = b; // error: incompatible
+    a.length = 3; // error
+    return a.size; // error
 }

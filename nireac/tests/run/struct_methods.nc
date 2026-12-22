@@ -19,10 +19,10 @@ struct Person {
 
 int main(void) {
     Person person = {"Ann", 30};
-    printf("%s\n", person.getName()); // expect: Ann
+    printf("%s\n", person.getName().data); // expect: Ann
     person.setName("Bob");
     person.birthday();
-    printf("%s %d\n", person.name, person.age); // expect: Bob 31
+    printf("%s %d\n", person.name.data, person.age); // expect: Bob 31
 
     Person *p = &person;
     p->birthday();

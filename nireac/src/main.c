@@ -9,7 +9,12 @@
 #include "translate.h"
 #include "unit.h"
 
-#define NIREAC_VERSION "0.2.0"
+#define NIREAC_VERSION "0.3.0"
+
+extern const unsigned char nireac_rt_h_data[];
+extern const size_t nireac_rt_h_size;
+extern const unsigned char nireac_rt_c_data[];
+extern const size_t nireac_rt_c_size;
 
 typedef struct Options {
     bool check;
@@ -116,6 +121,16 @@ static int build(Options *opts, const char *temp_dir, char **exe_out) {
         char *path = path_join(c_dir, unit->out_name);
         if (!write_file(path, unit->c_text, strlen(unit->c_text))) return fail("can't write", path);
         if (!unit->is_header) vec_push(args, path);
+    }
+    bool uses_arrays = false;
+    for (int i = 0; i < t.units.len; i++) uses_arrays = uses_arrays || t.units.data[i]->array_uses.len > 0;
+    if (uses_arrays) {
+        char *path = path_join(c_dir, "nireac_rt.c");
+        if (!write_file(path, (const char *)nireac_rt_c_data, nireac_rt_c_size) ||
+            !write_file(path_join(c_dir, "nireac_rt.h"), (const char *)nireac_rt_h_data, nireac_rt_h_size)) {
+            return fail("can't write", path);
+        }
+        vec_push(args, path);
     }
     for (int i = 0; i < c_files.len; i++) vec_push(args, c_files.data[i]);
     push_env_cflags(&args);

@@ -45,6 +45,7 @@ src/                       the compiler, in C11
 └── common.c               memory, strings, maps, diagnostics
 nireac/                    the second stream: C with small changes
 ├── README.md              its rules: the source of truth for Nireac
+├── runtime/               arrays, added to programs that use them
 ├── src/                   the nireac tool; uses common.c, platform.c and toolchain.c from src/
 └── tests/                 run/, errors/ and projects/, as in tests/
 tests/
@@ -127,7 +128,7 @@ These rules apply to examples now and to Nirea sources later:
 - `nireac/README.md` is the source of truth for Nireac. The Nirea spec doesn't apply to it.
 - Start from C: everything C allows stays allowed, with the same meaning, unless a rule in `nireac/README.md` changes it.
 - Add one rule at a time, and only one the user has chosen. A change adds the rule to the table in `nireac/README.md`, the code and the tests together.
-- Keep the translator as simple as the rules allow. It copies the source text and changes only the tokens a rule applies to. Types are left to the C compiler; don't add a type checker before a rule needs one.
+- Keep the translator as simple as the rules allow. It copies the source text and changes only the tokens a rule applies to. It works out only the types that a rule needs (`types.c`, `resolve.c`), and leaves a type it doesn't understand to the C compiler. A mistake there must give a C error, never a wrong program.
 - `nireac` checks its own rules before it runs the C compiler. Ordinary C errors are left to the C compiler, and must name the line in the `.nc` or `.nh` file.
 - Tests use the same comments as `tests/`. A project test is a directory of `.nc` files with an `expected.txt` or `expect-error` file.
 

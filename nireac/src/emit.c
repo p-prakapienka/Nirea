@@ -36,17 +36,17 @@ static void emit_range(Emitter *e, int from, int to);
 /* object.name(args) becomes Struct_name(&(object), args). If several structs
  * have a method with this name, _Generic picks one by the type of the object,
  * without evaluating it a second time. */
-static void emit_call(Emitter *e, MethodCall *call, int start) {
+static void emit_call(Emitter *e, Chain *call, int start) {
     Token *tokens = e->unit->tokens.data;
-    const char *name = tokens[call->dot + 1].word;
-    int open = call->dot + 2;
+    const char *name = tokens[call->at + 1].word;
+    int open = call->at + 2;
     const char *amp = call->on_pointer ? "" : "&";
     if (call->owners.len == 1) {
         sb_printf(e->out, "%s_%s", call->owners.data[0]->name, name);
     } else {
         Emitter copy = {e->unit, e->out, true};
         sb_printf(e->out, "_Generic(%s(", amp);
-        emit_range(&copy, start, call->dot);
+        emit_range(&copy, start, call->at);
         sb_putc(e->out, ')');
         for (int i = 0; i < call->owners.len; i++) {
             const char *owner = call->owners.data[i]->name;
@@ -55,10 +55,10 @@ static void emit_call(Emitter *e, MethodCall *call, int start) {
         sb_putc(e->out, ')');
     }
     sb_printf(e->out, "(%s(", amp);
-    emit_range(e, start, call->dot);
-    emit_gap(e, call->dot);
+    emit_range(e, start, call->at);
+    emit_gap(e, call->at);
     sb_putc(e->out, ')');
-    emit_gap(e, call->dot + 1);
+    emit_gap(e, call->at + 1);
     emit_gap(e, open);
     if (tokens[open].match > open + 1) {
         sb_append(e->out, ", ");
@@ -67,6 +67,31 @@ static void emit_call(Emitter *e, MethodCall *call, int start) {
     }
     emit_gap(e, tokens[open].match);
     sb_putc(e->out, ')');
+}
+
+/* Writes a changed expression and returns the index after it. */
+static int emit_chain(Emitter *e, Chain *chain, int start) {
+    Token *tokens = e->unit->tokens.data;
+    int at = chain->at;
+    if (chain->kind == CHAIN_CALL) {
+        emit_call(e, chain, start);
+        return tokens[at + 2].match + 1;
+    }
+    sb_append(e->out, chain->kind == CHAIN_INDEX ? "NC_AT((" : chain->kind == CHAIN_LENGTH ? "NC_LENGTH((" : "NC_DATA((");
+    emit_range(e, start, at);
+    emit_gap(e, at);
+    if (chain->kind != CHAIN_INDEX) {
+        emit_gap(e, at + 1);
+        sb_append(e->out, "))");
+        return at + 2;
+    }
+    int close = tokens[at].match;
+    sb_append(e->out, "), (");
+    emit_gap(e, at + 1);
+    emit_range(e, at + 1, close);
+    emit_gap(e, close);
+    sb_append(e->out, "))");
+    return close + 1;
 }
 
 static void emit_methods(Emitter *e, StructDef *def, int line) {
@@ -98,19 +123,24 @@ static void emit_range(Emitter *e, int from, int to) {
         Token *tok = &tokens[i];
         if (i > from) emit_gap(e, i);
 
-        /* the longest method call that starts here, as in a.b().c() */
-        MethodCall *call = NULL;
-        for (MethodCall *c = tok->calls; c; c = c->next) {
-            if (c->dot < to && (!call || c->dot > call->dot)) call = c;
+        if (tok->definitions && !e->bare) {
+            sb_putc(e->out, '\n');
+            sb_append(e->out, tok->definitions);
+            emit_line(e, tok->line);
+        }
+        /* the longest changed expression that starts here, as in a.b()[i].c() */
+        Chain *call = NULL;
+        for (Chain *c = tok->chains; c; c = c->next) {
+            if (c->at < to && (!call || c->at > call->at)) call = c;
         }
         if (call) {
-            emit_call(e, call, i);
-            i = tokens[call->dot + 2].match + 1;
+            i = emit_chain(e, call, i);
             continue;
         }
         if (tok->before) sb_append(e->out, tok->before);
         if (tok->text) sb_append(e->out, tok->text);
         else sb_append_n(e->out, text + tok->pos, tok->end - tok->pos);
+        if (tok->after) sb_append(e->out, tok->after);
         i++;
         if (tok->methods) {
             int line = tok->line;
@@ -126,6 +156,7 @@ void emit_unit(Unit *unit) {
     Emitter e = {unit, &out, false};
     /* Rule: a .nh file is included at most once, without include guards. */
     if (unit->is_header) sb_append(&out, "#pragma once\n");
+    if (unit->array_uses.len > 0) sb_append(&out, "#include \"nireac_rt.h\"\n");
     /* C compiler messages and debuggers then name the original file. */
     emit_line(&e, 1);
     int from = 0;
